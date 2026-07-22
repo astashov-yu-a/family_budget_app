@@ -1,0 +1,57 @@
+<div class="list-group-item entry-row" id="entry-{{ entry.type }}-{{ entry.id }}">
+    {% if expanded %}
+        <div class="d-flex justify-content-between align-items-start"
+             hx-get="{% url 'records:collapse' entry.type entry.id %}"
+             hx-target="#entry-{{ entry.type }}-{{ entry.id }}" hx-swap="outerHTML">
+            <div>
+                <strong>{{ entry.date|date:'d.m.Y' }}</strong> — {{ entry.title }}
+                <span class="badge bg-secondary">{{ entry.type_label }}</span>
+            </div>
+            <div class="fw-bold">{{ entry.amount }} ₽</div>
+        </div>
+        <div class="mt-2 ps-3 border-start">
+            {% if entry.type == 'purchase' %}
+                <table class="table table-sm mb-2">
+                    <thead>
+                        <tr><th>Товар</th><th>Категория</th><th>Подкатегория</th><th>Теги</th><th>Кол-во</th><th>Цена</th></tr>
+                    </thead>
+                    <tbody>
+                    {% for item in detail_items %}
+                        <tr>
+                            <td>{{ item.product }}</td>
+                            <td>{{ item.category }}</td>
+                            <td>{{ item.subcategory|default:'—' }}</td>
+                            <td>{{ item.tags|default:'—' }}</td>
+                            <td>{{ item.quantity }}</td>
+                            <td>{{ item.price }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p class="text-muted mb-2">{{ comment|default:'Без комментария' }}</p>
+            {% endif %}
+            <button type="button" class="btn btn-sm btn-outline-primary"
+                    data-bs-toggle="modal" data-bs-target="#record-modal"
+                    hx-get="{% url 'records:edit' entry.type entry.id %}" hx-target="#record-modal-body" hx-swap="innerHTML">
+                Редактировать
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger"
+                    hx-delete="{% url 'records:delete' entry.type entry.id %}"
+                    hx-target="#entry-{{ entry.type }}-{{ entry.id }}" hx-swap="outerHTML"
+                    hx-confirm="Вы уверены, что хотите удалить запись?">
+                Удалить
+            </button>
+        </div>
+    {% else %}
+        <div class="d-flex justify-content-between align-items-center"
+             hx-get="{% url 'records:detail' entry.type entry.id %}"
+             hx-target="#entry-{{ entry.type }}-{{ entry.id }}" hx-swap="outerHTML">
+            <div>
+                <strong>{{ entry.date|date:'d.m.Y' }}</strong> — {{ entry.title }}
+                <span class="badge bg-secondary">{{ entry.type_label }}</span>
+            </div>
+            <div class="fw-bold">{{ entry.amount }} ₽</div>
+        </div>
+    {% endif %}
+</div>

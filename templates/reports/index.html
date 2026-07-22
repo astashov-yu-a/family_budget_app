@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}Отчёты — Учёт расходов{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Отчёты</h1>
+    <a href="{% url 'reports:export' %}" class="btn btn-outline-secondary btn-sm">Экспорт (CSV/Excel)</a>
+</div>
+
+<form id="period-form" hx-get="{% url 'reports:index' %}" hx-target="#reports-body" hx-swap="innerHTML"
+      hx-trigger="change" class="row g-2 mb-4 align-items-end">
+    <div class="col-auto">
+        <label class="form-label small mb-0">Период</label>
+        <select name="preset" class="form-select form-select-sm">
+            {% for key, label in presets %}
+                <option value="{{ key }}" {% if key == preset %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label small mb-0">С</label>
+        <input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-auto">
+        <label class="form-label small mb-0">По</label>
+        <input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm">
+    </div>
+</form>
+
+<div id="reports-body">
+    {% include 'reports/partials/reports_body.html' %}
+</div>
+{% endblock %}

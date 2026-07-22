@@ -1,0 +1,24 @@
+<tr>
+    <td colspan="2">
+        <form hx-post="{% url 'catalog:settings_edit' ref item.id %}" hx-target="#pane-{{ ref }}" hx-swap="innerHTML">
+            {% csrf_token %}
+            <div class="row g-2 align-items-end">
+                {% for field in form %}
+                    <div class="col-auto">
+                        <label class="form-label small mb-0">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+                    </div>
+                {% endfor %}
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-sm btn-primary">Сохранить</button>
+                    <button type="button" class="btn btn-sm btn-secondary"
+                            hx-get="{% url 'catalog:settings_tab' ref %}"
+                            hx-target="#pane-{{ ref }}" hx-swap="innerHTML">
+                        Отмена
+                    </button>
+                </div>
+            </div>
+        </form>
+    </td>
+</tr>

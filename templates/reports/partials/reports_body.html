@@ -1,0 +1,38 @@
+{{ category_data|json_script:"category-data" }}
+{{ monthly_expenses_data|json_script:"monthly-expenses-data" }}
+{{ monthly_balance_data|json_script:"monthly-balance-data" }}
+{{ tag_data|json_script:"tag-data" }}
+{{ entry_type_data|json_script:"entry-type-data" }}
+{{ online_offline_data|json_script:"online-offline-data" }}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <h5>Расходы по категориям</h5>
+        <div id="category-checkboxes" class="mb-2 small"></div>
+        <canvas id="category-chart" height="220"></canvas>
+        <div id="category-drilldown" class="mt-2"></div>
+    </div>
+    <div class="col-lg-6">
+        <h5>Расходы по месяцам</h5>
+        <canvas id="monthly-expenses-chart" height="220"></canvas>
+    </div>
+    <div class="col-lg-6">
+        <h5>Баланс по месяцам</h5>
+        <canvas id="balance-chart" height="220"></canvas>
+        <table class="table table-sm mt-2" id="balance-table"></table>
+    </div>
+    <div class="col-lg-6">
+        <h5>Расходы по тегам</h5>
+        <canvas id="tags-chart" height="220"></canvas>
+    </div>
+    <div class="col-lg-6">
+        <h5>Расходы по типам записи</h5>
+        <canvas id="entry-type-chart" height="220"></canvas>
+    </div>
+    <div class="col-lg-6">
+        <h5>Онлайн vs офлайн</h5>
+        <canvas id="online-offline-chart" height="220"></canvas>
+    </div>
+</div>
+
+<script>initReports();</script>

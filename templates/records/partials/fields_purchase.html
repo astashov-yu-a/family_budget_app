@@ -1,0 +1,29 @@
+<div class="mb-2">
+    <label class="form-label">Место покупки</label>
+    <select name="place" class="form-select" onchange="togglePlaceQuickAdd(this)">
+        <option value="">— выберите —</option>
+        {% for place in places %}
+            <option value="{{ place.id }}" {% if selected_place_id|stringformat:'s' == place.id|stringformat:'s' %}selected{% endif %}>{{ place.name }}</option>
+        {% endfor %}
+        <option value="__new__">+ Новое место…</option>
+    </select>
+    <div id="new-place-wrap" class="d-none mt-1">
+        <input type="text" name="new_place_name" class="form-control" placeholder="Название нового места">
+    </div>
+</div>
+
+<label class="form-label">Позиции покупки</label>
+<div id="items-container">
+    {% for item in existing_items %}
+        {% include 'records/partials/item_row.html' %}
+    {% empty %}
+        {% include 'records/partials/item_row.html' %}
+    {% endfor %}
+</div>
+<button type="button" class="btn btn-sm btn-outline-primary mb-2"
+        hx-get="{% url 'records:add_item_row' %}" hx-target="#items-container" hx-swap="beforeend">
+    + Добавить позицию
+</button>
+
+<div class="text-end fw-bold">Итого (предварительно): <span id="purchase-total-preview">0.00</span> ₽</div>
+<script>recalcPurchaseTotal();</script>

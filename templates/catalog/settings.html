@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+
+{% block title %}Настройки — Учёт расходов{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Настройки справочников</h1>
+    <a href="{% url 'catalog:backup' %}" class="btn btn-outline-secondary btn-sm">Экспортировать базу</a>
+</div>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    {% for ref, label in refs %}
+        <li class="nav-item" role="presentation">
+            <button class="nav-link {% if ref == first_ref %}active{% endif %}"
+                    data-bs-toggle="tab" data-bs-target="#pane-{{ ref }}" type="button" role="tab"
+                    hx-get="{% url 'catalog:settings_tab' ref %}"
+                    hx-target="#pane-{{ ref }}" hx-swap="innerHTML" hx-trigger="click">
+                {{ label }}
+            </button>
+        </li>
+    {% endfor %}
+</ul>
+
+<div class="tab-content">
+    {% for ref, label in refs %}
+        <div class="tab-pane fade {% if ref == first_ref %}show active{% endif %}" id="pane-{{ ref }}" role="tabpanel">
+            {% if ref == first_ref %}
+                {% include 'catalog/partials/tab_content.html' %}
+            {% endif %}
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

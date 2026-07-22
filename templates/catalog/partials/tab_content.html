@@ -1,0 +1,45 @@
+<form hx-post="{% url 'catalog:settings_add' ref %}" hx-target="#pane-{{ ref }}" hx-swap="innerHTML" class="row g-2 align-items-end mb-3">
+    {% csrf_token %}
+    {% for field in form %}
+        <div class="col-auto">
+            <label class="form-label small mb-0">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+        </div>
+    {% endfor %}
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary btn-sm">Добавить</button>
+    </div>
+</form>
+
+<table class="table table-sm align-middle">
+    <tbody>
+    {% for item in items %}
+        <tr>
+            <td>{{ item.label }}</td>
+            <td class="text-end" style="width: 220px;">
+                <button class="btn btn-sm btn-outline-secondary"
+                        hx-get="{% url 'catalog:settings_edit' ref item.id %}"
+                        hx-target="closest tr" hx-swap="outerHTML">
+                    Редактировать
+                </button>
+                {% if item.used %}
+                    <button class="btn btn-sm btn-outline-danger" disabled
+                            title="Нельзя удалить — значение используется">
+                        Удалить
+                    </button>
+                {% else %}
+                    <button class="btn btn-sm btn-outline-danger"
+                            hx-delete="{% url 'catalog:settings_delete' ref item.id %}"
+                            hx-target="#pane-{{ ref }}" hx-swap="innerHTML"
+                            hx-confirm="Удалить «{{ item.label }}»?">
+                        Удалить
+                    </button>
+                {% endif %}
+            </td>
+        </tr>
+    {% empty %}
+        <tr><td class="text-muted" colspan="2">Пока нет значений</td></tr>
+    {% endfor %}
+    </tbody>
+</table>

@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+
+{% block title %}Записи — Учёт расходов{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-3">Записи</h1>
+
+<div id="entries-list" hx-trigger="recordSaved from:body" hx-get="{% url 'records:list' %}"
+     hx-include="#filter-form" hx-target="this" hx-swap="innerHTML">
+    {% include 'records/partials/list_body.html' %}
+</div>
+{% endblock %}

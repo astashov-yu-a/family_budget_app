@@ -1,0 +1,16 @@
+{% if products %}
+<div class="list-group position-absolute w-100 shadow-sm" style="z-index: 1060;">
+    {% for p in products %}
+        <div class="list-group-item list-group-item-action py-1 px-2 small"
+             style="cursor: pointer;"
+             data-id="{{ p.id }}"
+             data-name="{{ p.name }}"
+             data-category="{{ p.category_id }}"
+             data-subcategory="{{ p.subcategory_id|default_if_none:'' }}"
+             data-tags="{{ p.tags.all|join:', ' }}"
+             onclick="selectProduct(this)">
+            {{ p.name }} <span class="text-muted">({{ p.category }}{% if p.subcategory %} / {{ p.subcategory.name }}{% endif %})</span>
+        </div>
+    {% endfor %}
+</div>
+{% endif %}
