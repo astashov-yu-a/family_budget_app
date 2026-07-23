@@ -29,6 +29,8 @@ python manage.py makemigrations <app>
 
 There is no separate build/lint step configured; `pytest.ini` sets `DJANGO_SETTINGS_MODULE=config.settings`.
 
+`start_server.bat` is a Windows double-click launcher for end users (activates venv, runs `migrate`, starts `runserver` in its own console window, opens the browser) — `create_desktop_shortcut.ps1` creates a Desktop `.lnk` pointing to it. Both are for the packaged/daily-use path, not development; keep using the commands above while working on the code.
+
 ## Architecture
 
 Three Django apps, each owning its own `urls.py` included at the root in `config/urls.py` (no path prefix per app — each app's URL patterns are simply distinct strings, not namespaced by include-prefix):
