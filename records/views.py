@@ -346,8 +346,22 @@ def _save_purchase(request, pk, record_date):
                 subcategory = _resolve_item_subcategory(subcategory_id, new_subcategory_name, category)
                 product = Product.objects.create(name=name, category=category, subcategory=subcategory)
                 _assign_tags(product, tags_text)
-        elif tags_text:
-            _assign_tags(product, tags_text)
+        else:
+            if tags_text:
+                _assign_tags(product, tags_text)
+            product_changed = False
+            if category_id:
+                category = _resolve_item_category(category_id, new_category_name, errors, i, name)
+                if category and category.id != product.category_id:
+                    product.category = category
+                    product_changed = True
+            if subcategory_id:
+                subcategory = _resolve_item_subcategory(subcategory_id, new_subcategory_name, product.category)
+                if subcategory and subcategory.id != product.subcategory_id:
+                    product.subcategory = subcategory
+                    product_changed = True
+            if product_changed:
+                product.save()
 
         if product and quantity is not None and price is not None:
             items_data.append({'product': product, 'quantity': quantity, 'price': price})

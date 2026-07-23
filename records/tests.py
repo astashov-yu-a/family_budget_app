@@ -3,7 +3,9 @@ from decimal import Decimal
 
 from django.test import Client, TestCase
 
-from catalog.models import Category, PersonalExpenseType, Place, Product, TransportType
+from catalog.models import (
+    Category, PersonalExpenseType, Place, Product, Subcategory, TransportType,
+)
 
 from .models import Cinema, Income, PersonalExpense, Purchase, PurchaseItem, Restaurant, Transport
 from .services import get_current_month_balance, get_unified_entries
@@ -95,6 +97,30 @@ class RecordSaveViewTests(TestCase):
         self.assertEqual(purchase.date, date(2026, 2, 2))
         self.assertEqual(purchase.items.count(), 1)
         self.assertEqual(purchase.total_amount, Decimal('30.00'))
+
+    def test_edit_purchase_assigns_subcategory_to_existing_product(self):
+        place = Place.objects.create(name='Магазин подкат.')
+        subcategory = Subcategory.objects.create(name='Подкатегория ред.', category=self.category)
+        product = Product.objects.create(name='Товар без подкатегории', category=self.category)
+        purchase = Purchase.objects.create(date=date(2026, 2, 1), place=place)
+        PurchaseItem.objects.create(purchase=purchase, product=product, quantity=1, price=Decimal('10.00'))
+
+        response = self.client.post('/records/save/', {
+            'entry_type': 'purchase',
+            'pk': str(purchase.id),
+            'date': '2026-02-01',
+            'place': str(place.id),
+            'item_product': ['Товар без подкатегории'],
+            'item_product_id': [str(product.id)],
+            'item_category': [str(self.category.id)],
+            'item_subcategory': [str(subcategory.id)],
+            'item_tags_text': [''],
+            'item_quantity': ['1'],
+            'item_price': ['10.00'],
+        }, HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)
+        product.refresh_from_db()
+        self.assertEqual(product.subcategory, subcategory)
 
     def test_save_income(self):
         response = self.client.post('/records/save/', {
