@@ -57,10 +57,25 @@ class Place(models.Model):
 
 class TransportType(models.Model):
     name = models.CharField('Название', max_length=100, unique=True)
+    default_price = models.DecimalField(
+        'Цена по умолчанию', max_digits=10, decimal_places=2, null=True, blank=True,
+    )
 
     class Meta:
         verbose_name = 'Тип транспорта'
         verbose_name_plural = 'Типы транспорта'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class PersonalExpenseType(models.Model):
+    name = models.CharField('Название', max_length=100, unique=True)
+
+    class Meta:
+        verbose_name = 'Тип личных расходов'
+        verbose_name_plural = 'Типы личных расходов'
         ordering = ['name']
 
     def __str__(self):

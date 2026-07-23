@@ -25,5 +25,10 @@
     + Добавить позицию
 </button>
 
-<div class="text-end fw-bold">Итого (предварительно): <span id="purchase-total-preview">0.00</span> ₽</div>
+<div class="text-end fw-bold mb-2">Итого (предварительно): <span id="purchase-total-preview">0.00</span> ₽</div>
+
+<div class="mb-2">
+    <label class="form-label">Комментарий</label>
+    <textarea name="comment" class="form-control" rows="2">{{ comment|default:'' }}</textarea>
+</div>
 <script>recalcPurchaseTotal();</script>

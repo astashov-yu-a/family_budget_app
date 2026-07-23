@@ -1,3 +1,4 @@
+{% load records_extras %}
 <div class="list-group-item entry-row" id="entry-{{ entry.type }}-{{ entry.id }}">
     {% if expanded %}
         <div class="d-flex justify-content-between align-items-start"
@@ -22,15 +23,14 @@
                             <td>{{ item.category }}</td>
                             <td>{{ item.subcategory|default:'—' }}</td>
                             <td>{{ item.tags|default:'—' }}</td>
-                            <td>{{ item.quantity }}</td>
+                            <td>{{ item.quantity|trim_zeros }}</td>
                             <td>{{ item.price }}</td>
                         </tr>
                     {% endfor %}
                     </tbody>
                 </table>
-            {% else %}
-                <p class="text-muted mb-2">{{ comment|default:'Без комментария' }}</p>
             {% endif %}
+            <p class="text-muted mb-2">{{ comment|default:'Без комментария' }}</p>
             <button type="button" class="btn btn-sm btn-outline-primary"
                     data-bs-toggle="modal" data-bs-target="#record-modal"
                     hx-get="{% url 'records:edit' entry.type entry.id %}" hx-target="#record-modal-body" hx-swap="innerHTML">

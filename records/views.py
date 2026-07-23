@@ -5,10 +5,14 @@ from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, render
 
-from catalog.models import Category, Place, Product, Subcategory, Tag, TransportType
+from catalog.models import (
+    Category, PersonalExpenseType, Place, Product, Subcategory, Tag, TransportType,
+)
 
-from .forms import CinemaForm, IncomeForm, RestaurantForm, TransportForm
-from .models import Cinema, Income, Purchase, PurchaseItem, Restaurant, Transport
+from .forms import CinemaForm, IncomeForm, PersonalExpenseForm, RestaurantForm, TransportForm
+from .models import (
+    Cinema, Income, PersonalExpense, Purchase, PurchaseItem, Restaurant, Transport,
+)
 from .services import (
     ENTRY_TYPE_LABELS, ENTRY_TYPES, get_current_month_balance, get_single_entry_row,
     get_unified_entries,
@@ -16,12 +20,14 @@ from .services import (
 
 FORM_CLASSES = {
     'transport': TransportForm,
+    'personal_expense': PersonalExpenseForm,
     'restaurant': RestaurantForm,
     'cinema': CinemaForm,
     'income': IncomeForm,
 }
 SIMPLE_MODELS = {
     'transport': Transport,
+    'personal_expense': PersonalExpense,
     'restaurant': Restaurant,
     'cinema': Cinema,
     'income': Income,
@@ -31,9 +37,17 @@ ALL_MODELS = {**SIMPLE_MODELS, 'purchase': Purchase}
 FIELDS_TEMPLATES = {
     'purchase': 'records/partials/fields_purchase.html',
     'transport': 'records/partials/fields_simple.html',
+    'personal_expense': 'records/partials/fields_simple.html',
     'restaurant': 'records/partials/fields_simple.html',
     'cinema': 'records/partials/fields_simple.html',
     'income': 'records/partials/fields_simple.html',
+}
+
+# Entry types whose form has a "type" ForeignKey select that supports quick-add
+# of a brand-new choice (see fields_simple.html + toggleTypeQuickAdd in app.js).
+TYPE_QUICK_ADD_MODELS = {
+    'transport': TransportType,
+    'personal_expense': PersonalExpenseType,
 }
 
 
@@ -83,6 +97,7 @@ def record_detail(request, entry_type, pk):
     if entry_type == 'purchase':
         purchase = get_object_or_404(Purchase.objects.select_related('place'), pk=pk)
         context['detail_items'] = _purchase_detail_rows(purchase)
+        context['comment'] = purchase.comment
     else:
         obj = get_object_or_404(ALL_MODELS[entry_type], pk=pk)
         context['comment'] = obj.comment
@@ -127,13 +142,14 @@ def _purchase_detail_rows(purchase):
 # Модалка добавления/редактирования
 # --------------------------------------------------------------------------
 
-def _purchase_fields_context(selected_place_id=None, existing_items=None):
+def _purchase_fields_context(selected_place_id=None, existing_items=None, comment=''):
     return {
         'places': Place.objects.all(),
         'categories': Category.objects.all(),
         'subcategories': Subcategory.objects.select_related('category').all(),
         'selected_place_id': selected_place_id,
         'existing_items': existing_items,
+        'comment': comment,
     }
 
 
@@ -190,6 +206,7 @@ def record_edit(request, entry_type, pk):
         context = _purchase_fields_context(
             selected_place_id=purchase.place_id,
             existing_items=_existing_purchase_items(purchase),
+            comment=purchase.comment,
         )
         context.update({
             'mode': 'edit', 'entry_type': 'purchase', 'pk': pk,
@@ -226,6 +243,37 @@ def _assign_tags(product, tags_text):
         product.tags.add(tag)
 
 
+def _resolve_item_category(category_id, new_category_name, errors, index, item_name):
+    if category_id == '__new__':
+        new_category_name = (new_category_name or '').strip()
+        if not new_category_name:
+            errors.append(f'Позиция {index + 1} («{item_name}»): укажите название новой категории.')
+            return None
+        return (
+            _find_by_name_casefold(Category.objects.all(), new_category_name)
+            or Category.objects.create(name=new_category_name)
+        )
+    if category_id:
+        category = Category.objects.filter(pk=category_id).first()
+        if not category:
+            errors.append(f'Позиция {index + 1} («{item_name}»): указана некорректная категория.')
+        return category
+    errors.append(f'Позиция {index + 1} («{item_name}»): для нового товара обязательно укажите категорию.')
+    return None
+
+
+def _resolve_item_subcategory(subcategory_id, new_subcategory_name, category):
+    if subcategory_id == '__new__':
+        new_subcategory_name = (new_subcategory_name or '').strip()
+        if not new_subcategory_name:
+            return None
+        existing = _find_by_name_casefold(Subcategory.objects.filter(category=category), new_subcategory_name)
+        return existing or Subcategory.objects.create(name=new_subcategory_name, category=category)
+    if subcategory_id:
+        return Subcategory.objects.filter(pk=subcategory_id).first()
+    return None
+
+
 def _parse_decimal(value):
     try:
         result = Decimal(value)
@@ -257,6 +305,8 @@ def _save_purchase(request, pk, record_date):
     product_ids = request.POST.getlist('item_product_id')
     category_ids = request.POST.getlist('item_category')
     subcategory_ids = request.POST.getlist('item_subcategory')
+    new_category_names = request.POST.getlist('item_new_category_name')
+    new_subcategory_names = request.POST.getlist('item_new_subcategory_name')
     tags_texts = request.POST.getlist('item_tags_text')
     quantities = request.POST.getlist('item_quantity')
     prices = request.POST.getlist('item_price')
@@ -283,22 +333,19 @@ def _save_purchase(request, pk, record_date):
         product_id = product_ids[i] if i < len(product_ids) else ''
         category_id = category_ids[i] if i < len(category_ids) else ''
         subcategory_id = subcategory_ids[i] if i < len(subcategory_ids) else ''
+        new_category_name = new_category_names[i] if i < len(new_category_names) else ''
+        new_subcategory_name = new_subcategory_names[i] if i < len(new_subcategory_names) else ''
         tags_text = tags_texts[i] if i < len(tags_texts) else ''
 
         product = Product.objects.filter(pk=product_id).first() if product_id else None
         if not product:
             product = _find_by_name_casefold(Product.objects.all(), name)
         if not product:
-            if not category_id:
-                errors.append(f'Позиция {i + 1} («{name}»): для нового товара обязательно укажите категорию.')
-            else:
-                category = Category.objects.filter(pk=category_id).first()
-                subcategory = Subcategory.objects.filter(pk=subcategory_id).first() if subcategory_id else None
-                if category:
-                    product = Product.objects.create(name=name, category=category, subcategory=subcategory)
-                    _assign_tags(product, tags_text)
-                else:
-                    errors.append(f'Позиция {i + 1} («{name}»): указана некорректная категория.')
+            category = _resolve_item_category(category_id, new_category_name, errors, i, name)
+            if category:
+                subcategory = _resolve_item_subcategory(subcategory_id, new_subcategory_name, category)
+                product = Product.objects.create(name=name, category=category, subcategory=subcategory)
+                _assign_tags(product, tags_text)
         elif tags_text:
             _assign_tags(product, tags_text)
 
@@ -311,14 +358,17 @@ def _save_purchase(request, pk, record_date):
     if errors:
         return errors
 
+    comment = request.POST.get('comment', '').strip()
+
     if pk:
         purchase = get_object_or_404(Purchase, pk=pk)
         purchase.date = record_date
         purchase.place = place
+        purchase.comment = comment
         purchase.save()
         purchase.items.all().delete()
     else:
-        purchase = Purchase.objects.create(date=record_date, place=place)
+        purchase = Purchase.objects.create(date=record_date, place=place, comment=comment)
 
     for data in items_data:
         PurchaseItem.objects.create(purchase=purchase, **data)
@@ -332,13 +382,14 @@ def _save_simple(request, entry_type, pk, record_date):
     instance = get_object_or_404(model, pk=pk) if pk else model()
 
     post_data = request.POST
-    if entry_type == 'transport' and request.POST.get('type') == '__new__':
-        new_type_name = request.POST.get('new_transport_type_name', '').strip()
+    type_model = TYPE_QUICK_ADD_MODELS.get(entry_type)
+    if type_model and request.POST.get('type') == '__new__':
+        new_type_name = request.POST.get('new_type_name', '').strip()
         if not new_type_name:
-            return ['Укажите название нового типа транспорта.']
-        transport_type, _ = TransportType.objects.get_or_create(name=new_type_name)
+            return ['Укажите название нового типа.']
+        type_obj, _ = type_model.objects.get_or_create(name=new_type_name)
         post_data = request.POST.copy()
-        post_data['type'] = transport_type.pk
+        post_data['type'] = type_obj.pk
 
     form = form_class(post_data, instance=instance)
     if not form.is_valid():
@@ -403,6 +454,7 @@ def _build_error_context(request, entry_type, pk, record_date, errors):
         context.update(_purchase_fields_context(
             selected_place_id=request.POST.get('place'),
             existing_items=_reconstruct_items_from_post(request),
+            comment=request.POST.get('comment', ''),
         ))
         context['type_fields_template'] = FIELDS_TEMPLATES['purchase']
     elif entry_type in FORM_CLASSES:
@@ -422,6 +474,8 @@ def _reconstruct_items_from_post(request):
     product_ids = request.POST.getlist('item_product_id')
     category_ids = request.POST.getlist('item_category')
     subcategory_ids = request.POST.getlist('item_subcategory')
+    new_category_names = request.POST.getlist('item_new_category_name')
+    new_subcategory_names = request.POST.getlist('item_new_subcategory_name')
     tags_texts = request.POST.getlist('item_tags_text')
     quantities = request.POST.getlist('item_quantity')
     prices = request.POST.getlist('item_price')
@@ -436,6 +490,8 @@ def _reconstruct_items_from_post(request):
             'product_id': pick(product_ids, i),
             'category_id': pick(category_ids, i),
             'subcategory_id': pick(subcategory_ids, i),
+            'new_category_name': pick(new_category_names, i),
+            'new_subcategory_name': pick(new_subcategory_names, i),
             'tags_text': pick(tags_texts, i),
             'quantity': pick(quantities, i),
             'price': pick(prices, i),

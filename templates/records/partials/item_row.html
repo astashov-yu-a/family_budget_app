@@ -1,3 +1,4 @@
+{% load l10n %}
 <div class="item-row border rounded p-2 mb-2">
     <div class="row g-2 align-items-end">
         <div class="col-3 position-relative">
@@ -11,21 +12,29 @@
         </div>
         <div class="col-2">
             <label class="form-label small mb-0">Категория</label>
-            <select name="item_category" class="form-select form-select-sm">
+            <select name="item_category" class="form-select form-select-sm item-category" onchange="onItemCategoryChange(this)">
                 <option value="">—</option>
                 {% for c in categories %}
                     <option value="{{ c.id }}" {% if item.category_id|stringformat:'s' == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>
                 {% endfor %}
+                <option value="__new__" {% if item.category_id == '__new__' %}selected{% endif %}>+ Новая категория…</option>
             </select>
+            <input type="text" name="item_new_category_name"
+                   class="form-control form-control-sm item-new-category mt-1 {% if item.category_id != '__new__' %}d-none{% endif %}"
+                   placeholder="Название новой категории" value="{{ item.new_category_name|default:'' }}">
         </div>
         <div class="col-2">
             <label class="form-label small mb-0">Подкатегория</label>
-            <select name="item_subcategory" class="form-select form-select-sm">
+            <select name="item_subcategory" class="form-select form-select-sm item-subcategory" onchange="onItemSubcategoryChange(this)">
                 <option value="">—</option>
                 {% for s in subcategories %}
-                    <option value="{{ s.id }}" {% if item.subcategory_id|stringformat:'s' == s.id|stringformat:'s' %}selected{% endif %}>{{ s.category.name }} / {{ s.name }}</option>
+                    <option value="{{ s.id }}" data-category-id="{{ s.category_id }}" {% if item.subcategory_id|stringformat:'s' == s.id|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>
                 {% endfor %}
+                <option value="__new__" {% if item.subcategory_id == '__new__' %}selected{% endif %}>+ Новая подкатегория…</option>
             </select>
+            <input type="text" name="item_new_subcategory_name"
+                   class="form-control form-control-sm item-new-subcategory mt-1 {% if item.subcategory_id != '__new__' %}d-none{% endif %}"
+                   placeholder="Название новой подкатегории" value="{{ item.new_subcategory_name|default:'' }}">
         </div>
         <div class="col-2">
             <label class="form-label small mb-0">Теги</label>
@@ -34,16 +43,17 @@
         </div>
         <div class="col-1">
             <label class="form-label small mb-0">Кол-во</label>
-            <input type="number" step="0.001" min="0.001" name="item_quantity"
-                   class="form-control form-control-sm item-quantity" value="{{ item.quantity|default:'' }}">
+            <input type="number" step="1" min="0.001" name="item_quantity"
+                   class="form-control form-control-sm item-quantity" value="{{ item.quantity|default:''|unlocalize }}">
         </div>
         <div class="col-1">
             <label class="form-label small mb-0">Цена</label>
             <input type="number" step="0.01" min="0.01" name="item_price"
-                   class="form-control form-control-sm item-price" value="{{ item.price|default:'' }}">
+                   class="form-control form-control-sm item-price" value="{{ item.price|default:''|unlocalize }}">
         </div>
         <div class="col-1">
             <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeItemRow(this)" title="Удалить позицию">×</button>
         </div>
     </div>
 </div>
+<script>filterSubcategoryOptions(document.currentScript.previousElementSibling.querySelector('.item-subcategory'));</script>

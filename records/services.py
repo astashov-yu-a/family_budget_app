@@ -5,19 +5,22 @@ from decimal import Decimal
 
 from django.db.models import Sum
 
-from .models import Cinema, Income, Purchase, PurchaseItem, Restaurant, Transport
+from .models import (
+    Cinema, Income, PersonalExpense, Purchase, PurchaseItem, Restaurant, Transport,
+)
 
-ENTRY_TYPES = ['purchase', 'transport', 'restaurant', 'cinema', 'income']
+ENTRY_TYPES = ['purchase', 'transport', 'personal_expense', 'restaurant', 'cinema', 'income']
 
 ENTRY_TYPE_LABELS = {
     'purchase': 'Покупка',
     'transport': 'Транспорт',
+    'personal_expense': 'Личные расходы',
     'restaurant': 'Ресторан',
     'cinema': 'Кино',
     'income': 'Приход',
 }
 
-EXPENSE_TYPES = ['purchase', 'transport', 'restaurant', 'cinema']
+EXPENSE_TYPES = ['purchase', 'transport', 'personal_expense', 'restaurant', 'cinema']
 
 
 @dataclass
@@ -33,6 +36,7 @@ class EntryRow:
 
 _SIMPLE_MODEL_MAP = {
     'transport': (Transport, lambda o: str(o.type)),
+    'personal_expense': (PersonalExpense, lambda o: str(o.type)),
     'restaurant': (Restaurant, lambda o: o.name),
     'cinema': (Cinema, lambda o: o.name),
     'income': (Income, lambda o: o.name),
@@ -111,7 +115,7 @@ def get_current_month_balance():
 
     income = _sum(Income.objects.filter(date__gte=start, date__lte=end))
     expenses = Decimal('0')
-    for model in (Transport, Restaurant, Cinema):
+    for model in (Transport, PersonalExpense, Restaurant, Cinema):
         expenses += _sum(model.objects.filter(date__gte=start, date__lte=end))
     expenses += _sum(
         PurchaseItem.objects.filter(purchase__date__gte=start, purchase__date__lte=end),

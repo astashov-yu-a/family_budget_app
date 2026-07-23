@@ -1,6 +1,8 @@
 from django.contrib import admin
 
-from .models import Category, Place, Product, Subcategory, Tag, TransportType
+from .models import (
+    Category, PersonalExpenseType, Place, Product, Subcategory, Tag, TransportType,
+)
 
 
 @admin.register(Category)
@@ -31,6 +33,12 @@ class PlaceAdmin(admin.ModelAdmin):
 
 @admin.register(TransportType)
 class TransportTypeAdmin(admin.ModelAdmin):
+    list_display = ('name',)
+    search_fields = ('name',)
+
+
+@admin.register(PersonalExpenseType)
+class PersonalExpenseTypeAdmin(admin.ModelAdmin):
     list_display = ('name',)
     search_fields = ('name',)
 

@@ -6,7 +6,9 @@ from decimal import Decimal
 from django.db.models import Sum
 
 from catalog.models import Category
-from records.models import Cinema, Income, Purchase, PurchaseItem, Restaurant, Transport
+from records.models import (
+    Cinema, Income, PersonalExpense, Purchase, PurchaseItem, Restaurant, Transport,
+)
 
 PRESETS = [
     ('this_month', 'Этот месяц'),
@@ -83,7 +85,7 @@ def monthly_expenses(start, end):
         purchase__date__gte=start, purchase__date__lte=end,
     ).values_list('purchase__date', 'price'):
         totals[purchase_date.strftime('%Y-%m')] += price
-    for model in (Transport, Restaurant, Cinema):
+    for model in (Transport, PersonalExpense, Restaurant, Cinema):
         for entry_date, amount in model.objects.filter(date__gte=start, date__lte=end).values_list('date', 'amount'):
             totals[entry_date.strftime('%Y-%m')] += amount
     return [{'month': month, 'total': float(total)} for month, total in sorted(totals.items())]
@@ -98,7 +100,7 @@ def monthly_balance(start, end):
         purchase__date__gte=start, purchase__date__lte=end,
     ).values_list('purchase__date', 'price'):
         expense_totals[purchase_date.strftime('%Y-%m')] += price
-    for model in (Transport, Restaurant, Cinema):
+    for model in (Transport, PersonalExpense, Restaurant, Cinema):
         for entry_date, amount in model.objects.filter(date__gte=start, date__lte=end).values_list('date', 'amount'):
             expense_totals[entry_date.strftime('%Y-%m')] += amount
 
@@ -139,7 +141,10 @@ def entry_type_breakdown(start, end):
         purchase__date__gte=start, purchase__date__lte=end,
     ).aggregate(total=Sum('price'))['total'] or Decimal('0')
     result = [{'type': 'Покупки', 'total': float(purchase_total)}]
-    for label, model in (('Транспорт', Transport), ('Рестораны', Restaurant), ('Кино', Cinema)):
+    for label, model in (
+        ('Транспорт', Transport), ('Личные расходы', PersonalExpense),
+        ('Рестораны', Restaurant), ('Кино', Cinema),
+    ):
         total = model.objects.filter(date__gte=start, date__lte=end).aggregate(total=Sum('amount'))['total'] or Decimal('0')
         result.append({'type': label, 'total': float(total)})
     return result
@@ -152,10 +157,12 @@ def flat_export_rows(start, end, category_id=None):
 
     ids_by_type = defaultdict(list)
     for entry in entries:
-        if entry.type != 'purchase':
-            ids_by_type[entry.type].append(entry.id)
+        ids_by_type[entry.type].append(entry.id)
 
-    type_model = {'transport': Transport, 'restaurant': Restaurant, 'cinema': Cinema, 'income': Income}
+    type_model = {
+        'purchase': Purchase, 'transport': Transport, 'personal_expense': PersonalExpense,
+        'restaurant': Restaurant, 'cinema': Cinema, 'income': Income,
+    }
     comments = {}
     for type_key, ids in ids_by_type.items():
         for obj in type_model[type_key].objects.filter(id__in=ids).values('id', 'comment'):

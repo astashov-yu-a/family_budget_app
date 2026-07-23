@@ -5,9 +5,12 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
 from .forms import (
-    CategoryForm, PlaceForm, ProductForm, SubcategoryForm, TagForm, TransportTypeForm,
+    CategoryForm, PersonalExpenseTypeForm, PlaceForm, ProductForm, SubcategoryForm, TagForm,
+    TransportTypeForm,
 )
-from .models import Category, Place, Product, Subcategory, Tag, TransportType
+from .models import (
+    Category, PersonalExpenseType, Place, Product, Subcategory, Tag, TransportType,
+)
 
 REGISTRY = {
     'categories': {'model': Category, 'form': CategoryForm, 'label': 'Категории'},
@@ -15,6 +18,9 @@ REGISTRY = {
     'tags': {'model': Tag, 'form': TagForm, 'label': 'Теги'},
     'places': {'model': Place, 'form': PlaceForm, 'label': 'Места покупки'},
     'transport-types': {'model': TransportType, 'form': TransportTypeForm, 'label': 'Типы транспорта'},
+    'personal-expense-types': {
+        'model': PersonalExpenseType, 'form': PersonalExpenseTypeForm, 'label': 'Типы личных расходов',
+    },
     'products': {'model': Product, 'form': ProductForm, 'label': 'Товары'},
 }
 

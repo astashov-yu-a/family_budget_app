@@ -1,6 +1,8 @@
 from django.contrib import admin
 
-from .models import Cinema, Income, Purchase, PurchaseItem, Restaurant, Transport
+from .models import (
+    Cinema, Income, PersonalExpense, Purchase, PurchaseItem, Restaurant, Transport,
+)
 
 
 class PurchaseItemInline(admin.TabularInline):
@@ -17,6 +19,12 @@ class PurchaseAdmin(admin.ModelAdmin):
 
 @admin.register(Transport)
 class TransportAdmin(admin.ModelAdmin):
+    list_display = ('date', 'type', 'amount')
+    list_filter = ('type',)
+
+
+@admin.register(PersonalExpense)
+class PersonalExpenseAdmin(admin.ModelAdmin):
     list_display = ('date', 'type', 'amount')
     list_filter = ('type',)
 

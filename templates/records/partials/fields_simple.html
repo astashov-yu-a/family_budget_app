@@ -5,8 +5,8 @@
         {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
     </div>
     {% if field.name == 'type' %}
-        <div id="new-transport-type-wrap" class="d-none mb-2">
-            <input type="text" name="new_transport_type_name" class="form-control" placeholder="Новый тип транспорта">
+        <div id="new-type-wrap" class="d-none mb-2">
+            <input type="text" name="new_type_name" class="form-control" placeholder="Название нового типа">
         </div>
         <script>
             (function () {
@@ -15,11 +15,23 @@
                     select.dataset.quickAddBound = '1';
                     var opt = document.createElement('option');
                     opt.value = '__new__';
-                    opt.textContent = '+ Новый тип транспорта…';
+                    opt.textContent = '+ Новый тип…';
                     select.appendChild(opt);
-                    select.setAttribute('onchange', 'toggleTransportTypeQuickAdd(this)');
+                    select.setAttribute('onchange', 'toggleTypeQuickAdd(this)');
                 }
             })();
         </script>
     {% endif %}
 {% endfor %}
+{% if form.quantity %}
+    <script>
+        (function () {
+            var typeSelect = document.querySelector('select[name="type"]');
+            var quantityInput = document.querySelector('input[name="quantity"]');
+            if (typeSelect && quantityInput) {
+                typeSelect.addEventListener('change', recalcTransportAmount);
+                quantityInput.addEventListener('input', recalcTransportAmount);
+            }
+        })();
+    </script>
+{% endif %}

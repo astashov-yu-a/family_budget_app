@@ -3,12 +3,13 @@ from decimal import Decimal
 from django.db import models
 from django.db.models import Sum
 
-from catalog.models import Place, Product, TransportType
+from catalog.models import PersonalExpenseType, Place, Product, TransportType
 
 
 class Purchase(models.Model):
     date = models.DateField('Дата')
     place = models.ForeignKey(Place, verbose_name='Место', on_delete=models.PROTECT, related_name='purchases')
+    comment = models.TextField('Комментарий', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -42,6 +43,7 @@ class PurchaseItem(models.Model):
 class Transport(models.Model):
     date = models.DateField('Дата')
     type = models.ForeignKey(TransportType, verbose_name='Тип', on_delete=models.PROTECT, related_name='transport_entries')
+    quantity = models.PositiveIntegerField('Количество поездок', default=1)
     amount = models.DecimalField('Сумма', max_digits=10, decimal_places=2)
     comment = models.TextField('Комментарий', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -49,6 +51,25 @@ class Transport(models.Model):
     class Meta:
         verbose_name = 'Транспорт'
         verbose_name_plural = 'Транспорт'
+        ordering = ['-date', '-created_at']
+
+    def __str__(self):
+        return f'{self.type} — {self.amount}'
+
+
+class PersonalExpense(models.Model):
+    date = models.DateField('Дата')
+    type = models.ForeignKey(
+        PersonalExpenseType, verbose_name='Тип',
+        on_delete=models.PROTECT, related_name='personal_expense_entries',
+    )
+    amount = models.DecimalField('Сумма', max_digits=10, decimal_places=2)
+    comment = models.TextField('Комментарий', blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Личный расход'
+        verbose_name_plural = 'Личные расходы'
         ordering = ['-date', '-created_at']
 
     def __str__(self):

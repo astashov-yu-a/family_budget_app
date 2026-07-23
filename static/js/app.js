@@ -12,6 +12,54 @@ function selectProduct(el) {
     el.closest('.product-suggestions').innerHTML = '';
 }
 
+function filterSubcategoryOptions(subcategorySelect) {
+    if (!subcategorySelect) return;
+    const row = subcategorySelect.closest('.item-row');
+    const categorySelect = row ? row.querySelector('.item-category') : null;
+    const categoryId = categorySelect ? categorySelect.value : '';
+    const restrict = categoryId && categoryId !== '__new__';
+    let selectedStillVisible = false;
+    subcategorySelect.querySelectorAll('option').forEach((opt) => {
+        if (!opt.dataset.categoryId) return; // "—"/"+ Новая…" options always visible
+        const visible = !restrict || opt.dataset.categoryId === categoryId;
+        opt.hidden = !visible;
+        if (visible && opt.selected) selectedStillVisible = true;
+    });
+    if (!selectedStillVisible) subcategorySelect.value = '';
+}
+
+function toggleNewCategoryInput(row) {
+    const categorySelect = row.querySelector('.item-category');
+    const input = row.querySelector('.item-new-category');
+    if (input) input.classList.toggle('d-none', !categorySelect || categorySelect.value !== '__new__');
+}
+
+function toggleNewSubcategoryInput(row) {
+    const subcategorySelect = row.querySelector('.item-subcategory');
+    const input = row.querySelector('.item-new-subcategory');
+    if (input) input.classList.toggle('d-none', !subcategorySelect || subcategorySelect.value !== '__new__');
+}
+
+function onItemCategoryChange(categorySelect) {
+    const row = categorySelect.closest('.item-row');
+    if (!row) return;
+    filterSubcategoryOptions(row.querySelector('.item-subcategory'));
+    toggleNewCategoryInput(row);
+}
+
+function onItemSubcategoryChange(subcategorySelect) {
+    const row = subcategorySelect.closest('.item-row');
+    if (!row) return;
+    const categorySelect = row.querySelector('.item-category');
+    const selectedOption = subcategorySelect.selectedOptions[0];
+    if (categorySelect && selectedOption && selectedOption.dataset.categoryId) {
+        categorySelect.value = selectedOption.dataset.categoryId;
+        toggleNewCategoryInput(row);
+    }
+    filterSubcategoryOptions(subcategorySelect);
+    toggleNewSubcategoryInput(row);
+}
+
 function removeItemRow(btn) {
     const container = document.getElementById('items-container');
     if (!container) return;
@@ -41,8 +89,20 @@ function togglePlaceQuickAdd(select) {
     if (wrap) wrap.classList.toggle('d-none', select.value !== '__new__');
 }
 
-function toggleTransportTypeQuickAdd(select) {
-    const wrap = document.getElementById('new-transport-type-wrap');
+function recalcTransportAmount() {
+    const typeSelect = document.querySelector('select[name="type"]');
+    const quantityInput = document.querySelector('input[name="quantity"]');
+    const amountInput = document.querySelector('input[name="amount"]');
+    if (!typeSelect || !quantityInput || !amountInput) return;
+    const selected = typeSelect.selectedOptions[0];
+    const defaultPrice = selected ? selected.dataset.defaultPrice : '';
+    if (!defaultPrice) return;
+    const quantity = parseFloat(quantityInput.value) || 0;
+    amountInput.value = (parseFloat(defaultPrice) * quantity).toFixed(2);
+}
+
+function toggleTypeQuickAdd(select) {
+    const wrap = document.getElementById('new-type-wrap');
     if (wrap) wrap.classList.toggle('d-none', select.value !== '__new__');
 }
 

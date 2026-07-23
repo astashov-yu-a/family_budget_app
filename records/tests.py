@@ -3,10 +3,11 @@ from decimal import Decimal
 
 from django.test import Client, TestCase
 
-from catalog.models import Category, Place, Product
+from catalog.models import Category, PersonalExpenseType, Place, Product, TransportType
 
-from .models import Cinema, Income, Purchase, PurchaseItem, Restaurant
+from .models import Cinema, Income, PersonalExpense, Purchase, PurchaseItem, Restaurant, Transport
 from .services import get_current_month_balance, get_unified_entries
+from .templatetags.records_extras import trim_zeros
 
 
 class PurchaseTotalTests(TestCase):
@@ -162,3 +163,136 @@ class MonthBalanceTests(TestCase):
         Restaurant.objects.create(date=today, name='Кафе', amount=Decimal('200'))
         balance = get_current_month_balance()
         self.assertEqual(balance, Decimal('500.00'))
+
+    def test_balance_includes_personal_expenses(self):
+        today = date.today()
+        expense_type = PersonalExpenseType.objects.create(name='Спортзал теста')
+        Income.objects.create(date=today, amount=Decimal('1000'), name='Зарплата')
+        PersonalExpense.objects.create(date=today, type=expense_type, amount=Decimal('400'))
+        balance = get_current_month_balance()
+        self.assertEqual(balance, Decimal('600.00'))
+
+
+class TrimZerosFilterTests(TestCase):
+    def test_strips_trailing_fractional_zeros(self):
+        self.assertEqual(trim_zeros(Decimal('0.500')), Decimal('0.5'))
+
+    def test_whole_number_shows_no_decimals(self):
+        self.assertEqual(trim_zeros(Decimal('1.000')), Decimal('1'))
+
+    def test_large_multiple_of_ten_not_scientific(self):
+        self.assertEqual(trim_zeros(Decimal('10.000')), Decimal('10'))
+
+    def test_empty_value_returns_empty_string(self):
+        self.assertEqual(trim_zeros(''), '')
+        self.assertEqual(trim_zeros(None), '')
+
+
+class PurchaseCommentTests(TestCase):
+    def test_save_purchase_stores_comment(self):
+        category = Category.objects.create(name='Категория с комментарием')
+        place = Place.objects.create(name='Место с комментарием')
+        client = Client()
+        response = client.post('/records/save/', {
+            'entry_type': 'purchase', 'pk': '', 'date': '2026-03-01', 'place': str(place.id),
+            'item_product': ['Хлеб'], 'item_product_id': [''],
+            'item_category': [str(category.id)], 'item_subcategory': [''], 'item_tags_text': [''],
+            'item_quantity': ['1'], 'item_price': ['50'],
+            'comment': 'Оплата картой',
+        }, HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)
+        purchase = Purchase.objects.get(place=place)
+        self.assertEqual(purchase.comment, 'Оплата картой')
+
+    def test_edit_purchase_preserves_comment_in_form(self):
+        place = Place.objects.create(name='Место для редактирования')
+        purchase = Purchase.objects.create(date=date(2026, 3, 1), place=place, comment='Старый комментарий')
+        client = Client()
+        response = client.get(f'/records/purchase/{purchase.id}/edit/')
+        self.assertContains(response, 'Старый комментарий')
+
+
+class PurchaseQuickAddCategoryTests(TestCase):
+    def test_new_product_with_new_category_and_subcategory(self):
+        place = Place.objects.create(name='Магазин для нового товара')
+        client = Client()
+        response = client.post('/records/save/', {
+            'entry_type': 'purchase', 'pk': '', 'date': '2026-03-01', 'place': str(place.id),
+            'item_product': ['Новый продукт'], 'item_product_id': [''],
+            'item_category': ['__new__'], 'item_new_category_name': ['Новая категория теста'],
+            'item_subcategory': ['__new__'], 'item_new_subcategory_name': ['Новая подкатегория теста'],
+            'item_tags_text': [''],
+            'item_quantity': ['1'], 'item_price': ['10'],
+        }, HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get('HX-Trigger'), 'recordSaved')
+        product = Product.objects.get(name='Новый продукт')
+        self.assertEqual(product.category.name, 'Новая категория теста')
+        self.assertEqual(product.subcategory.name, 'Новая подкатегория теста')
+
+    def test_new_category_without_name_is_an_error(self):
+        place = Place.objects.create(name='Магазин ошибки')
+        client = Client()
+        response = client.post('/records/save/', {
+            'entry_type': 'purchase', 'pk': '', 'date': '2026-03-01', 'place': str(place.id),
+            'item_product': ['Товар без категории'], 'item_product_id': [''],
+            'item_category': ['__new__'], 'item_new_category_name': [''],
+            'item_subcategory': [''], 'item_new_subcategory_name': [''],
+            'item_tags_text': [''],
+            'item_quantity': ['1'], 'item_price': ['10'],
+        }, HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.get('HX-Trigger'))
+        self.assertFalse(Product.objects.filter(name='Товар без категории').exists())
+
+
+class PersonalExpenseTests(TestCase):
+    def setUp(self):
+        self.expense_type = PersonalExpenseType.objects.get(name='Спортзал')
+
+    def test_save_personal_expense(self):
+        client = Client()
+        response = client.post('/records/save/', {
+            'entry_type': 'personal_expense', 'pk': '', 'date': '2026-03-01',
+            'type': str(self.expense_type.id), 'amount': '1500', 'comment': '',
+        }, HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get('HX-Trigger'), 'recordSaved')
+        self.assertTrue(PersonalExpense.objects.filter(type=self.expense_type, amount=Decimal('1500')).exists())
+
+    def test_appears_in_unified_entries(self):
+        PersonalExpense.objects.create(date=date(2026, 3, 1), type=self.expense_type, amount=Decimal('1500'))
+        entries = get_unified_entries()
+        self.assertTrue(any(e.type == 'personal_expense' for e in entries))
+
+    def test_quick_add_new_type(self):
+        client = Client()
+        response = client.post('/records/save/', {
+            'entry_type': 'personal_expense', 'pk': '', 'date': '2026-03-01',
+            'type': '__new__', 'new_type_name': 'Массаж', 'amount': '2000', 'comment': '',
+        }, HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(PersonalExpenseType.objects.filter(name='Массаж').exists())
+        self.assertTrue(PersonalExpense.objects.filter(amount=Decimal('2000')).exists())
+
+
+class TransportQuantityTests(TestCase):
+    def test_save_transport_with_quantity(self):
+        transport_type = TransportType.objects.get(name='метро')
+        client = Client()
+        response = client.post('/records/save/', {
+            'entry_type': 'transport', 'pk': '', 'date': '2026-03-01',
+            'type': str(transport_type.id), 'quantity': '3', 'amount': '195.00', 'comment': '',
+        }, HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)
+        transport = Transport.objects.get(type=transport_type, date=date(2026, 3, 1))
+        self.assertEqual(transport.quantity, 3)
+        self.assertEqual(transport.amount, Decimal('195.00'))
+
+    def test_default_price_exposed_on_type_options(self):
+        transport_type = TransportType.objects.get(name='метро')
+        transport_type.default_price = Decimal('65.00')
+        transport_type.save()
+        client = Client()
+        response = client.get('/records/add/fields/', {'entry_type': 'transport'})
+        self.assertContains(response, 'data-default-price="65.00"')
